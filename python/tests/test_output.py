@@ -5,7 +5,7 @@ import sys
 
 import pytest
 
-PROGRAM = """
+GREETER_PROGRAM = """
 import sys
 from raio import Node, run, task
 
@@ -23,20 +23,20 @@ run(Greeter())
 @pytest.mark.parametrize("unbuffered", ["", "1"])
 def test_a_node_prints_each_line_in_one_write(stream, unbuffered):
     # A datagram socket keeps each write apart, where a pipe joins them.
-    receiver, sender = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
-    with receiver, sender:
+    stream_receiver, stream_sender = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
+    with stream_receiver, stream_sender:
         subprocess.run(
-            [sys.executable, "-c", PROGRAM.format(stream=stream)],
+            [sys.executable, "-c", GREETER_PROGRAM.format(stream=stream)],
             env={**os.environ, "PYTHONUNBUFFERED": unbuffered},
             check=True,
             timeout=60,
-            **{stream: sender},
+            **{stream: stream_sender},
         )
-        receiver.setblocking(False)
-        writes = []
+        stream_receiver.setblocking(False)
+        stream_writes = []
         while True:
             try:
-                writes.append(receiver.recv(1024).decode())
+                stream_writes.append(stream_receiver.recv(1024).decode())
             except BlockingIOError:
                 break
-    assert writes == ["hello\n", "hello world\n"]
+    assert stream_writes == ["hello\n", "hello world\n"]
